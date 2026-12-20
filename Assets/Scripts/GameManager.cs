@@ -19,7 +19,7 @@ public class GameManager : MonoBehaviour
     [Header("Аномалии")]
     [Range(0f, 1f)]
     public float anomalyChance = 0.65f; // Шанс появления аномалии (65%)
-	public int forceAnomalyIndex = -1; // -1 = обычный рандом, 0 и выше = принудительно включить конкретную аномалию по номеру
+    public int forceAnomalyIndex = -1; // -1 = обычный рандом, 0 и выше = принудительно включить конкретную аномалию по номеру
     public List<AnomalyEntry> anomalies;
 
     private bool hasAnomaly = false;
@@ -31,6 +31,8 @@ public class GameManager : MonoBehaviour
     public Transform spawnPointForward;
     public Transform spawnPointBackward;
     public GameObject finalAuditoriumDoor;
+    [Tooltip("Опционально: глухая стена на месте финальной двери, которая скроется на 10:05")]
+    public GameObject normalWallInsteadOfDoor;
     public GameObject winScreenUI;
 
     private float cooldownTimer = 0f;
@@ -40,9 +42,17 @@ public class GameManager : MonoBehaviour
         RefillBag();
         ResetAllToNormal();
         UpdateClockUI();
-        GenerateLoop(forceAnomalyIndex >= 0); // Если задан индекс теста — спавним сразу!
-    }
+        UpdateFinalDoorState();
 
+        if (currentMinute >= 5)
+        {
+            hasAnomaly = false;
+        }
+        else
+        {
+            GenerateLoop(forceAnomalyIndex >= 0); // Если задан индекс теста — спавним сразу!
+        }
+    }
 
     void Update()
     {
@@ -83,19 +93,29 @@ public class GameManager : MonoBehaviour
     void ProcessNextLoop()
     {
         UpdateClockUI();
+        UpdateFinalDoorState();
 
         if (currentMinute >= 5)
         {
             ResetAllToNormal();
-            if (finalAuditoriumDoor != null)
-                finalAuditoriumDoor.SetActive(true);
+            hasAnomaly = false;
         }
         else
         {
             bool spawnAnomaly = forceAnomalyIndex >= 0 ? true : (Random.value < anomalyChance);
             GenerateLoop(spawnAnomaly);
         }
+    }
 
+    void UpdateFinalDoorState()
+    {
+        bool isFinalMinute = currentMinute >= 5;
+
+        if (finalAuditoriumDoor != null)
+            finalAuditoriumDoor.SetActive(isFinalMinute);
+
+        if (normalWallInsteadOfDoor != null)
+            normalWallInsteadOfDoor.SetActive(!isFinalMinute);
     }
 
     void GenerateLoop(bool spawnAnomaly)
@@ -185,6 +205,8 @@ public class GameManager : MonoBehaviour
 
     public void TriggerWin()
     {
+        if (currentMinute < 5) return; // Страховка: победа только на 10:05
+
         if (winScreenUI != null)
             winScreenUI.SetActive(true);
         Cursor.lockState = CursorLockMode.None;
